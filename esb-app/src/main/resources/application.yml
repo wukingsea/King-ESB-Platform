@@ -30,6 +30,13 @@ esb:
   security:
     token-ttl-minutes: 480
     admin-username: admin
+  route-sync:
+    # Cross-replica route synchronisation: publish/disable/delete is broadcast over Redis pub/sub
+    # and healed by a periodic reconcile of the dirty-route set. Requires Redis (prod profile);
+    # dev/test exclude Redis and simply run single-instance.
+    enabled: true
+    channel: esb:routes:sync
+    reconcile-interval-ms: 30000
 
 management:
   endpoints:
