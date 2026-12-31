@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -275,6 +276,54 @@ class GatewayIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         assertTrue(prometheus.contains("esb_exchange_total"), "expected esb_exchange_total metric");
+    }
+
+    @Test
+    void routeResponsesExposePublishVisibility() throws Exception {
+        String token = login();
+
+        // create -> persisted but not live in the registry
+        String created = mockMvc.perform(post("/admin/api/v1/routes")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                route("pub-visibility", "/gw/pubvis", stubUri("/stub"), null, null))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.published").value(false))
+                .andReturn().getResponse().getContentAsString();
+        String id = objectMapper.readTree(created).path("id").asText();
+
+        // update without publish -> definition differs from the registry, still not live
+        mockMvc.perform(put("/admin/api/v1/routes/" + id)
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                route("pub-visibility", "/gw/pubvis2", stubUri("/stub"), null, null))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.published").value(false));
+
+        // publish -> live
+        mockMvc.perform(post("/admin/api/v1/routes/" + id + "/publish")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.published").value(true));
+        mockMvc.perform(get("/admin/api/v1/routes/" + id).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.published").value(true));
+
+        // disable -> removed from the registry, no longer live; re-enable auto-publishes
+        mockMvc.perform(put("/admin/api/v1/routes/" + id + "/status")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"enabled\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.published").value(false));
+        mockMvc.perform(put("/admin/api/v1/routes/" + id + "/status")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"enabled\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.published").value(true));
     }
 
     private String stubUri(String path) {
