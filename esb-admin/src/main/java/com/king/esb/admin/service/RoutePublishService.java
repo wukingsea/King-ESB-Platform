@@ -5,6 +5,7 @@ import com.king.esb.admin.persistence.mapper.RouteConfigMapper;
 import com.king.esb.admin.persistence.repository.RouteRepository;
 import com.king.esb.common.EsbErrorCode;
 import com.king.esb.common.EsbException;
+import com.king.esb.core.registry.CompiledRoute;
 import com.king.esb.core.registry.RouteRegistry;
 import com.king.esb.core.route.RouteDefinition;
 import org.springframework.stereotype.Service;
@@ -57,5 +58,21 @@ public class RoutePublishService {
     public void unpublish(String id) {
         registry.remove(id);
         routeSyncService.notifyChanged(id);
+    }
+
+    /**
+     * Whether the persisted record is currently live in this node's runtime registry: the record
+     * must be enabled and the compiled definition in the registry must equal the persisted one.
+     * Comparing definitions (not versions) keeps this accurate without schema changes.
+     */
+    public boolean isLive(RouteRecord record) {
+        if (!record.isEnabled()) {
+            return false;
+        }
+        RouteDefinition persisted = mapper.toDefinition(record);
+        return registry.byId(record.getId())
+                .map(CompiledRoute::definition)
+                .filter(persisted::equals)
+                .isPresent();
     }
 }
