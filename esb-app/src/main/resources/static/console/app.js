@@ -150,7 +150,8 @@
                     "<td>" + esc(route.name) + "</td>" +
                     "<td>" + esc(route.method) + "</td>" +
                     "<td>" + esc(route.path) + "</td>" +
-                    "<td>" + enabledBadge(route.enabled) + "</td>";
+                    "<td>" + enabledBadge(route.enabled) + "</td>" +
+                    "<td>" + publishBadge(route.published) + "</td>";
                 var actions = document.createElement("td");
                 actions.appendChild(button("Edit", "small", function () { loadRoute(route.id); }));
                 actions.appendChild(button(route.enabled ? "Disable" : "Enable", "small", function () {
@@ -260,6 +261,11 @@
 
     function enabledBadge(enabled) {
         return enabled ? '<span class="badge ok">enabled</span>' : '<span class="badge muted">disabled</span>';
+    }
+
+    function publishBadge(published) {
+        return published ? '<span class="badge ok">published</span>'
+                : '<span class="badge warn">unpublished changes</span>';
     }
 
     function statusBadge(status) {
