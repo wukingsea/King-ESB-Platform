@@ -70,12 +70,13 @@ public class EsbGatewayFilter extends OncePerRequestFilter {
             return;
         }
         RouteDefinition route = match.get().definition();
+        HttpServletRequest effectiveRequest = cacheBody(request);
         String traceId = resolveTraceId(request);
         MDC.put("traceId", traceId);
         try {
-            EsbExchange exchange = buildExchange(request, path, route, traceId);
+            EsbExchange exchange = buildExchange(effectiveRequest, path, route, traceId);
 
-            if (!apiKeyAllowed(route, request)) {
+            if (!apiKeyAllowed(route, effectiveRequest)) {
                 exchange.status(ExchangeStatus.ERROR);
                 exchange.httpStatus(EsbErrorCode.UNAUTHORIZED.httpStatus());
                 exchange.error(new EsbException(EsbErrorCode.UNAUTHORIZED, "Invalid API key"));
@@ -101,6 +102,22 @@ public class EsbGatewayFilter extends OncePerRequestFilter {
         } finally {
             MDC.remove("traceId");
         }
+    }
+
+    /**
+     * Reads the raw body up front and wraps the request in a replayable cache, so parameter
+     * parsing can never consume the stream before the body is forwarded: Servlet containers
+     * parse {@code x-www-form-urlencoded} bodies exactly once, on first parameter access,
+     * which used to leave form POSTs forwarded with an empty body.
+     */
+    private HttpServletRequest cacheBody(HttpServletRequest request) {
+        byte[] body;
+        try {
+            body = request.getInputStream().readAllBytes();
+        } catch (IOException e) {
+            throw new EsbException(EsbErrorCode.INTERNAL_ERROR, "Failed to read request body", e);
+        }
+        return new CachedBodyRequestWrapper(request, body);
     }
 
     private EsbExchange buildExchange(HttpServletRequest request, String path, RouteDefinition route, String traceId) {
