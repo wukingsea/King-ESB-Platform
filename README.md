@@ -12,7 +12,9 @@ registry that is **hot-reloadable** — no restart required to change integratio
 - **Storage**: PostgreSQL (Flyway migrations) · **Cache / rate limit**: Redis
 - **Security**: JWT (HS256) + RBAC on the admin API, optional per-route API key on the gateway
 - **Observability**: Micrometer → Prometheus, persistent call logs, health indicators
-- **Deployment**: single-node `docker compose up`
+- **Deployment**: `docker compose up`; multi-replica ready — route publish/disable/delete is
+  broadcast to all replicas via Redis pub/sub, with a periodic reconcile healing missed updates
+  (`esb.route-sync.*`, see `application.yml`)
 
 ---
 
@@ -37,7 +39,7 @@ registry that is **hot-reloadable** — no restart required to change integratio
                  │  Transport (SPI)  │   │ Transform (SPI)     │
                  │  HTTP/REST · SOAP │   │ JSON↔XML · Template │
                  │                   │   │ FieldMap            │
-                 └───────────────────┘   └────────────────────┘
+                 └──────────────────┘   └────────────────────┘
                                  │
                  ┌───────────────▼────────────────────────────┐
                  │ Governance: metrics · call log · rate limit │
