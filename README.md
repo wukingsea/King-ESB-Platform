@@ -129,7 +129,7 @@ A route matches inbound requests by **method + path pattern** and executes an or
 ### Pipeline processors
 
 | `type` | `config` keys | Behaviour |
-|--------|---------------|----------|
+|--------|---------------|-----------|
 | `LOG` | `level`, `message` | Emits a structured log line with trace id + route id |
 | `SET_HEADER` | `name`, `value`, `applyTo` (`request`/`response`) | Sets/overwrites a header (value supports `${...}`) |
 | `REMOVE_HEADER` | `name`, `applyTo` | Removes a header; absent is a no-op |
