@@ -38,14 +38,16 @@ public class RouteAdminController {
     @PreAuthorize("hasAnyRole('VIEWER','OPERATOR','ADMIN')")
     public PageResponse<RouteResponse> list(@RequestParam(required = false) Boolean enabled,
                                             @PageableDefault(size = 20) Pageable pageable) {
-        Page<RouteResponse> page = routeService.list(enabled, pageable).map(RouteResponse::of);
+        Page<RouteResponse> page = routeService.list(enabled, pageable)
+                .map(record -> RouteResponse.of(record, publishService.isLive(record)));
         return PageResponse.of(page);
     }
 
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('VIEWER','OPERATOR','ADMIN')")
     public RouteResponse get(@PathVariable String id) {
-        return RouteResponse.of(routeService.get(id));
+        RouteRecord record = routeService.get(id);
+        return RouteResponse.of(record, publishService.isLive(record));
     }
 
     @GetMapping("/{id}/definition")
@@ -58,27 +60,30 @@ public class RouteAdminController {
     @PreAuthorize("hasAnyRole('OPERATOR','ADMIN')")
     public RouteResponse create(@RequestBody RouteDefinition definition, Authentication authentication) {
         RouteRecord saved = routeService.create(definition, authentication.getName());
-        return RouteResponse.of(saved);
+        return RouteResponse.of(saved, publishService.isLive(saved));
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('OPERATOR','ADMIN')")
     public RouteResponse update(@PathVariable String id, @RequestBody RouteDefinition definition,
                                 Authentication authentication) {
-        return RouteResponse.of(routeService.update(id, definition, authentication.getName()));
+        RouteRecord saved = routeService.update(id, definition, authentication.getName());
+        return RouteResponse.of(saved, publishService.isLive(saved));
     }
 
     @PutMapping("/{id}/status")
     @PreAuthorize("hasAnyRole('OPERATOR','ADMIN')")
     public RouteResponse setStatus(@PathVariable String id, @RequestBody StatusRequest request,
                                    Authentication authentication) {
-        return RouteResponse.of(routeService.setEnabled(id, request.enabled(), authentication.getName()));
+        RouteRecord saved = routeService.setEnabled(id, request.enabled(), authentication.getName());
+        return RouteResponse.of(saved, publishService.isLive(saved));
     }
 
     @PostMapping("/{id}/publish")
     @PreAuthorize("hasAnyRole('OPERATOR','ADMIN')")
     public RouteResponse publish(@PathVariable String id, Authentication authentication) {
-        return RouteResponse.of(publishService.publish(id, authentication.getName()));
+        RouteRecord saved = publishService.publish(id, authentication.getName());
+        return RouteResponse.of(saved, publishService.isLive(saved));
     }
 
     @DeleteMapping("/{id}")

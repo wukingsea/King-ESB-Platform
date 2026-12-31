@@ -30,6 +30,10 @@ esb:
   security:
     token-ttl-minutes: 480
     admin-username: admin
+  routes:
+    # When true, PUT /admin/api/v1/routes/{id} publishes to the runtime registry immediately;
+    # default false keeps the explicit "update then publish" two-step workflow.
+    auto-publish-on-update: false
 
 management:
   endpoints:

@@ -6,6 +6,7 @@ import com.king.esb.admin.persistence.repository.RouteRepository;
 import com.king.esb.common.EsbErrorCode;
 import com.king.esb.common.EsbException;
 import com.king.esb.core.route.RouteDefinition;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -21,13 +22,16 @@ public class RouteService {
     private final RouteConfigMapper mapper;
     private final AuditService auditService;
     private final RoutePublishService publishService;
+    private final boolean autoPublishOnUpdate;
 
     public RouteService(RouteRepository repository, RouteConfigMapper mapper, AuditService auditService,
-                        RoutePublishService publishService) {
+                        RoutePublishService publishService,
+                        @Value("${esb.routes.auto-publish-on-update:false}") boolean autoPublishOnUpdate) {
         this.repository = repository;
         this.mapper = mapper;
         this.auditService = auditService;
         this.publishService = publishService;
+        this.autoPublishOnUpdate = autoPublishOnUpdate;
     }
 
     @Transactional(readOnly = true)
@@ -75,6 +79,9 @@ public class RouteService {
         mapper.touch(record, actor, false);
         RouteRecord saved = repository.save(record);
         auditService.record(actor, "ROUTE_UPDATE", id, saved.getName());
+        if (autoPublishOnUpdate) {
+            publishService.publish(id, actor);
+        }
         return saved;
     }
 
